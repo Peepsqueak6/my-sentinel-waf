@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>WAF Dashboard</title>
+    <meta http-equiv="refresh" content="10">  <!-- Auto refresh every 10 seconds -->
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            margin: 0;
+            background: #0f172a;
+            color: #e2e8f0;
+            line-height: 1.5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+        h1 {
+            font-size: 1.8rem;
+            margin-bottom: 0.5rem;
+        }
+        .subtitle {
+            color: #94a3b8;
+            margin-bottom: 2rem;
+        }
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2.5rem;
+        }
+        .card {
+            background: #1e293b;
+            padding: 1.4rem;
+            border-radius: 14px;
+            text-align: center;
+            border: 1px solid #334155;
+        }
+        .card h2 {
+            margin: 0;
+            font-size: 2.1rem;
+            font-weight: 700;
+        }
+        .card p {
+            margin: 0.4rem 0 0;
+            color: #94a3b8;
+            font-size: 0.95rem;
+        }
+        .card.danger h2 { color: #f87171; }
+        .card.warning h2 { color: #fbbf24; }
+        .card.success h2 { color: #4ade80; }
+
+        h2.section {
+            font-size: 1.25rem;
+            margin: 2rem 0 1rem;
+            color: #cbd5e1;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: #1e293b;
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 1.5rem;
+            border: 1px solid #334155;
+        }
+        th, td {
+            padding: 0.8rem 1rem;
+            text-align: left;
+            border-bottom: 1px solid #334155;
+            font-size: 0.92rem;
+        }
+        th {
+            background: #334155;
+            font-weight: 600;
+            color: #e2e8f0;
+        }
+        tr:last-child td { border-bottom: none; }
+        .blocked { color: #f87171; font-weight: 600; }
+        .allowed { color: #4ade80; }
+
+        .actions {
+            margin: 1.5rem 0 2rem;
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+        .btn {
+            display: inline-block;
+            padding: 0.6rem 1.2rem;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            border: none;
+            cursor: pointer;
+        }
+        .btn-primary {
+            background: #3b82f6;
+            color: white;
+        }
+        .btn-primary:hover { background: #2563eb; }
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+        .btn-danger:hover { background: #dc2626; }
+        .btn-secondary {
+            background: #475569;
+            color: white;
+        }
+        .btn-secondary:hover { background: #64748b; }
+
+        .footer {
+            margin-top: 2rem;
+            color: #64748b;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🛡️ SENTINEL WAF Dashboard</h1>
+    <p class="subtitle">Auto-refreshes every 10 seconds</p>
+
+    <div class="cards">
+        <div class="card">
+            <h2>{{ total }}</h2>
+            <p>Total Requests</p>
+        </div>
+        <div class="card danger">
+            <h2>{{ blocked }}</h2>
+            <p>Blocked Requests</p>
+        </div>
+        <div class="card warning">
+            <h2>{{ sqli }}</h2>
+            <p>SQL Injection</p>
+        </div>
+        <div class="card warning">
+            <h2>{{ xss }}</h2>
+            <p>XSS Attempts</p>
+        </div>
+    </div>
+
+    <div class="actions">
+        <a href="/" class="btn btn-secondary">← Back to Demo</a>
+        <a href="/unblock" class="btn btn-danger">🔓 Unblock My IP</a>
+        <a href="/dashboard" class="btn btn-primary">🔄 Refresh Now</a>
+    </div>
+
+    <h2 class="section">Top Attacking IPs</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>IP Address</th>
+                <th>Total Requests</th>
+                <th>Blocked</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in top_ips %}
+            <tr>
+                <td>{{ row.ip }}</td>
+                <td>{{ row.cnt }}</td>
+                <td class="blocked">{{ row.blocked_cnt }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3">No data yet</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <h2 class="section">Recent Requests</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Time</th>
+                <th>IP</th>
+                <th>Method</th>
+                <th>Path</th>
+                <th>Status</th>
+                <th>Attack Type</th>
+                <th>Reason</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in recent %}
+            <tr>
+                <td>{{ r.timestamp }}</td>
+                <td>{{ r.ip }}</td>
+                <td>{{ r.method }}</td>
+                <td>{{ r.path }}</td>
+                <td class="{{ 'blocked' if r.is_blocked else 'allowed' }}">
+                    {{ 'BLOCKED' if r.is_blocked else 'Allowed' }}
+                </td>
+                <td>{{ r.attack_type or '-' }}</td>
+                <td>{{ r.reason }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7">No requests logged yet</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <p class="footer">Beginner WAF Project • Data stored in SQLite</p>
+</div>
+</body>
+</html>  
